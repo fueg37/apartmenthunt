@@ -11,9 +11,12 @@ config.py             # Settings & constants (Pydantic Settings, .env)
 seed_data.py          # Known locations to pre-populate the DB
 
 commands/             # One file per CLI command (add, show, search, scrape, diff)
+scoring/              # Scoring engine and its contracts
 scrapers/             # HTTP-based scrapers (RentCast API, Google Places API)
 db/                   # SQLite layer: connection, schema, per-table CRUD modules
 web/                  # FastAPI server + Jinja2 template + Leaflet map frontend
+tests/                # unittest suite
+docs/                 # Redesign plans and ideas: proposals, not a description of current code
 ```
 
 ## Setup
@@ -50,7 +53,7 @@ python main.py web                                           # start dashboard a
 - **Async-first**: all DB and HTTP I/O is async (`aiosqlite`, `httpx`). CLI commands bridge sync→async with `asyncio.run()`.
 - **Polymorphic models**: `Location` is the base; `Apartment`, `Gym`, `Hospital`, `PointOfInterest` are subtypes. Type-specific fields are stored as JSON in `extra_json`; `location_from_row()` hydrates the right subclass.
 - **Scrapers use ABC**: `BaseScraper` (`scrapers/base.py`) is a minimal ABC for stateless HTTP scrapers; subclasses implement `scrape()`. `rentcast.py` queries the RentCast API via `httpx`; `google_places.py` queries the Google Places API.
-- **Database**: SQLite with WAL mode. Schema is in `db/schema.sql`. Tables: `locations`, `units`, `scrape_events`, `change_log`, `discoveries`.
+- **Database**: SQLite with WAL mode. Schema is in `db/schema.sql`. Read the schema file for the current tables, which cover locations, units, visits, scoring profiles and score runs.
 - **Web dashboard**: single FastAPI server (`web/server.py`) serves a Jinja2 template with an embedded Leaflet map. JSON API endpoints feed JS on the page.
 - **Config**: `config.py` uses Pydantic Settings; values come from `.env`. Key constants: `SEARCH_BBOX` (Boca Raton→Lake Worth Beach), `AREA_CENTERS`, scrape delay range.
 
@@ -65,9 +68,14 @@ SCRAPE_DELAY_MAX=3
 SCRAPE_APARTMENT_TTL_HOURS=24         # skip re-scraping apartments updated within this window
 ```
 
-## No Test Suite
+## Scope and Checking
 
-There are no automated tests. Manually verify with `python main.py show` and `python main.py web`.
+- Run `python -m unittest discover -s tests` once at the end of a change. For UI changes, also check `python main.py web`.
+- Don't benchmark, compare old and new, or re-run passing tests unless I ask.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- For a bug that's hard to reproduce, or a schema change, check as much as you need to.
+- Never commit `.env` or print its values.
+- RentCast's free tier is 50 calls a month. Don't run `scrape` or an apartment `search` just to test something.
 
 ## Key Dependencies
 
